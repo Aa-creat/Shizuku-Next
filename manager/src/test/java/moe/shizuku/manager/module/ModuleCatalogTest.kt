@@ -101,26 +101,21 @@ class ModuleCatalogTest {
     }
 
     @Test
-    fun `GitHub API calls add only an API capable mirror`() {
+    fun `GitHub API calls stay direct without third party mirrors`() {
         val url = "https://api.github.com/search/repositories?q=shizuku&per_page=1"
 
         assertEquals(
-            listOf(url, "https://gh-proxy.com/$url"),
+            listOf(url),
             ModuleCatalog.candidateUrls(url)
         )
     }
 
     @Test
-    fun `GitHub files add the file mirrors`() {
+    fun `GitHub files stay direct without third party mirrors`() {
         val url = "https://raw.githubusercontent.com/author/module/main/module.prop"
 
         assertEquals(
-            listOf(
-                url,
-                "https://gh-proxy.com/$url",
-                "https://ghfast.top/$url",
-                "https://ghproxy.net/$url"
-            ),
+            listOf(url),
             ModuleCatalog.candidateUrls(url)
         )
     }
