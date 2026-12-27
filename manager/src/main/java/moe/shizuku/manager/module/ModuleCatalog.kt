@@ -4,7 +4,6 @@ import android.os.Build
 import android.os.SystemClock
 import java.io.IOException
 import java.io.InputStream
-import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -116,20 +115,7 @@ object ModuleCatalog {
     const val INDEX_URL =
         "https://raw.githubusercontent.com/rushiranpise/shizuku-modules/main/data/repos.json"
 
-    /**
-     * Public GitHub proxies, tried only after a direct request fails.
-     *
-     * gh-proxy serves the REST API as well as files; the other two refuse API requests, so they
-     * are only used for raw files and release assets. No token or other credential is sent to
-     * any of them, and only public GitHub URLs are ever proxied.
-     */
-    private const val GH_PROXY = "https://gh-proxy.com/"
-    private val API_MIRRORS = listOf(GH_PROXY)
-    private val FILE_MIRRORS = listOf(
-        GH_PROXY,
-        "https://ghfast.top/",
-        "https://ghproxy.net/"
-    )
+    /** Direct GitHub access only; third-party public proxy mirrors are intentionally disabled. */
 
     /**
      * What a module is, as far as anything on the internet can tell: a repository whose owner put
@@ -489,28 +475,9 @@ object ModuleCatalog {
         if (release.fromGitHub) listOf(release.apkUrl) else candidateUrls(release.apkUrl)
 
     /**
-     * The direct GitHub URL followed by its mirrors, for a public GitHub URL.
-     *
-     * The API and file mirrors are separate: ghfast and ghproxy.net serve raw files and release
-     * assets but refuse API requests, so an API call is never sent to them.
+     * Always connect directly to the target URL without falling back to third-party proxies.
      */
-    internal fun candidateUrls(url: String): List<String> {
-        if (!isGitHub(url)) return listOf(url)
-
-        val mirrors = if (isGitHubApi(url)) API_MIRRORS else FILE_MIRRORS
-        return listOf(url) + mirrors.map { mirror -> mirror + url }
-    }
-
-    private fun isGitHub(url: String): Boolean {
-        val host = runCatching { URI(url).host?.lowercase() }.getOrNull() ?: return false
-        return host == "api.github.com" ||
-            host == "github.com" ||
-            host == "codeload.github.com" ||
-            host.endsWith(".githubusercontent.com")
-    }
-
-    private fun isGitHubApi(url: String): Boolean =
-        runCatching { URI(url).host?.lowercase() }.getOrNull() == "api.github.com"
+    internal fun candidateUrls(url: String): List<String> = listOf(url)
 
     /**
      * A 403 is both a rate limit and a refusal, and this app only asks for public resources, so
@@ -537,7 +504,7 @@ object ModuleCatalog {
      * and for having asked too often without one, and only the second can happen here.
      */
     private fun httpMessage(code: Int): String = when (code) {
-        403, 429 -> "GitHub or its mirror is rate limiting this device. Try again in a little while."
+        403, 429 -> "GitHub is rate limiting this device. Try again in a little while."
         404 -> "That repository is not there any more."
         else -> "GitHub answered $code."
     }
